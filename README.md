@@ -50,3 +50,63 @@ UI и Markdown-экспорт читают одни и те же структу�
 
 Кнопка «скачать .md» / «копировать MD» → `SPEC-LLM-1M-HDD-merged-v3.md`,
 генерируется из тех же данных (`src/data/export.ts`).
+
+---
+
+# hddrag-mcp // локальный RAG
+
+`hddrag_mcp` — минимальный локальный RAG поверх документного корпуса на HDD:
+**stdio MCP-сервер** (JSON-RPC 2.0) + CLI индексации. Без зависимостей, Python ≥ 3.10.
+
+## Раскладка корпуса
+
+```
+<root>/docs/                 # документы: md/txt/json/yaml/исходники
+<root>/index/hddrag.sqlite   # индекс: чанки + FTS5 + векторы + meta
+```
+
+`<root>` = `HDDRAG_ROOT` (по умолчанию `E:\LLM` на Windows, `/mnt/llm` иначе).
+
+## Принцип работы
+
+- **чанкинг** — по границам строк (~2400 символов, перекрытие ~400), точные номера строк;
+- **поиск** — гибрид: FTS5 (bm25) + векторный (cosine), слияние RRF, детерминированный tie-break;
+- **эмбеддинги** — OpenAI-совместимый `/v1/embeddings` (LM Studio, `nomic-embed-text-v1.5`),
+  батчами; при недоступности backend — детерминированный hash-фолбэк,
+  поиск деградирует до FTS, ничего не падает;
+- **инкрементальность** — переиндексируются только изменившиеся файлы (sha256),
+  пропавшие с диска автоматически уходят из индекса (`prune`);
+- **безопасность** — пути ограничены `docs/`, FTS-запросы экранируются.
+
+## Команды
+
+```bash
+python ingest.py --root /mnt/llm            # индексация docs/
+python ingest.py --root /mnt/llm --stats    # статистика индекса
+python ingest.py --root /mnt/llm --prune-only
+python -m hddrag_mcp                        # запуск MCP-сервера (stdio)
+
+python -m unittest discover                 # тесты (57); pytest тоже их собирает
+```
+
+## MCP-инструменты
+
+`list_docs` · `read_doc` · `rag_search` · `grep_docs` · `ingest` · `delete_doc` · `prune` · `stats`,
+плюс ресурсы `hddrag://docs/<path>` (`resources/list`, `resources/read`).
+
+Подключение к Claude Desktop / Cursor:
+
+```json
+{
+  "mcpServers": {
+    "hddrag": {
+      "command": "python",
+      "args": ["-m", "hddrag_mcp"],
+      "env": { "HDDRAG_ROOT": "/mnt/llm", "HDDRAG_EMBED_URL": "http://127.0.0.1:1235/v1/embeddings" }
+    }
+  }
+}
+```
+
+Переменные: `HDDRAG_ROOT` — корпус; `HDDRAG_EMBED_URL` — embeddings endpoint;
+`HDDRAG_ALLOW_HASH=1` — hash-эмбеддинги без backend.

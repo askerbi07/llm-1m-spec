@@ -4,13 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hddrag-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Minimal local RAG over an HDD-backed document corpus"
 requires-python = ">=3.10"
 dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
 
 [project.scripts]
 hddrag-mcp = "hddrag_mcp.server:main"
 
 [tool.setuptools]
 packages = ["hddrag_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
