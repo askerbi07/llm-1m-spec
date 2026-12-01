@@ -353,3 +353,124 @@ def stats(root: str | os.PathLike[str] | None = None) -> dict:
         return {"chunks": chunks, "docs": docs, "db": str(db_path(root))}
     finally:
         con.close()
+
+
+def _notes_dir(root: str | os.PathLike[str] | None = None) -> Path:
+    return resolve_root(root) / "notes"
+
+
+def _safe_notes_path(root: Path, rel: str) -> Path:
+    notes = _notes_dir(root)
+    notes.mkdir(parents=True, exist_ok=True)
+    p = (notes / rel).resolve()
+    if not p.is_relative_to(notes):
+        raise ValueError("path outside notes/")
+    return p
+
+
+def repo_map(
+    root: str | os.PathLike[str] | None = None,
+    max_lines: int = 4000,
+    max_depth: int = 5,
+) -> str:
+    """Read-only карта корпуса (L2/L3): дерево docs/ + метаданные summaries/notes/.
+
+    Не читает содержимое документов — только структуру, размеры файлов и
+    число проиндексированных чанков из БД. Допускается вызывать без индекса.
+    """
+    r = resolve_root(root)
+    docs = docs_dir(r)
+    lines: list[str] = []
+    con = None
+    try:
+        con = connect(r)
+        rows = con.execute(
+            "SELECT path, COUNT(*) AS n, SUM(size) AS size FROM chunks GROUP BY path"
+        ).fetchall()
+        chunk_map = {row["path"]: (row["n"], row["size"] or 0) for row in rows}
+    except Exception:
+        chunk_map = {}
+    finally:
+        if con is not None:
+            con.close()
+
+    def walk(d: Path, depth: int) -> None:
+        if depth > max_depth:
+            return
+        try:
+            entries = sorted(d.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+        except OSError:
+            return
+        for entry in entries:
+            if entry.name.startswith("."):
+                continue
+            rel = entry.relative_to(docs).as_posix()
+            if entry.is_dir():
+                lines.append(f"{'  ' * depth}{rel}/")
+                walk(entry, depth + 1)
+            else:
+                n, size = chunk_map.get(rel, (0, 0))
+                size_kb = size / 1024 if size else 0
+                tag = f" [{n} чанк(ов), {size_kb:.0f} КБ]" if n else " [не индексирован]"
+                lines.append(f"{'  ' * depth}{rel}{tag}")
+
+    lines.append("docs/")
+    if docs.exists():
+        walk(docs, 1)
+    else:
+        lines.append("  (docs/ отсутствует)")
+
+    # Метаданные сопутствующих каталогов (без раскрытия содержимого).
+    for extra in ("summaries", "notes"):
+        d = r / extra
+        if d.exists():
+            try:
+                count = sum(1 for _ in d.iterdir() if _.is_file())
+            except OSError:
+                count = 0
+            lines.append(f"{extra}/  ({count} файл(ов))")
+
+    out = "\n".join(lines)
+    return out if len(out) <= max_lines else out[:max_lines] + "\n… (обрезано)"
+
+
+def note_append(
+    root: str | os.PathLike[str] | None,
+    text: str,
+    max_chars: int = 4000,
+) -> dict:
+    """ЕДИНСТВЕННЫЙ инструмент записи: только в notes/, строго append-only."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("note_append: пустой текст")
+    safe = text.replace("\x00", "").replace("\r\n", "\n")
+    safe = "".join(ch for ch in safe if ch == "\n" or ch >= " " or ch in "\t\n")
+    if len(safe) > max_chars:
+        safe = safe[:max_chars]
+    p = _safe_notes_path(resolve_root(root), "journal.md")
+    stamp = ""
+    try:
+        from datetime import datetime
+
+        stamp = datetime.now().isoformat(timespec="seconds")
+    except Exception:
+        stamp = ""
+    with p.open("a", encoding="utf-8") as f:
+        f.write(f"\n- [{stamp}] {safe}")
+    return {"ok": True, "file": str(p), "bytes": p.stat().st_size}
+
+
+def note_read(
+    root: str | os.PathLike[str] | None,
+    lines: int = 200,
+    max_chars: int = 8000,
+) -> str:
+    """Чтение журнала notes/ (только notes/, read-only). Возвращает последние `lines` строк."""
+    p = _notes_dir(resolve_root(root)) / "journal.md"
+    if not p.exists():
+        return "(notes/journal.md пуст или отсутствует)"
+    all_lines: list[str] = []
+    with p.open("r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            all_lines.append(line.rstrip("\n"))
+    tail = all_lines[-max(1, lines):]
+    return "\n".join(tail)[:max_chars]

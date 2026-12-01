@@ -17,9 +17,19 @@ npm install
 npx tsc -b        # типы, strict
 npm run build     # tsc -b && vite build → dist/index.html
 npm run dev       # dev-сервер
-node smoke.mjs    # smoke-тест собранного файла (Playwright): 41 проверка
+
+# Тесты (браузер не нужен — jsdom + vitest)
+npm test          # фронтенд: 10 интеграционных проверок (зеркало smoke.mjs)
+npm run test:py   # бэкенд hddrag-mcp: 8 функциональных тестов (эмбеддинг по хэшу, без сети)
+
+# Полные smoke-тесты (требуют Playwright + установленный Chromium)
+node smoke.mjs    # smoke-тест собранного файла: 41 проверка
 node smoke2.mjs   # edge-cases симулятора + адаптив: 6 проверок
 ```
+
+> Фронтенд-тесты в `tests/app.test.tsx` дублируют ключевые проверки `smoke.mjs`
+> (разделы, навигация, режимы симулятора, вкладки конфигов, чек-лист, экспорт,
+> отсутствие китайских артефактов) и запускаются в jsdom — без браузера.
 
 ## Структура
 
@@ -35,6 +45,22 @@ src/
 ```
 
 UI и Markdown-экспорт читают одни и те же структуры данных — дублирования текста нет.
+
+## hddrag-mcp (RAG-бэкенд)
+
+Локальный retrieval-слой поверх HDD-корпуса. MCP-сервер (stdio/HTTP), строго read-only
+по отношению к `docs/`, единственная точка записи — append-only `notes/`. Без сети работает
+с хэш-эмбеддингом (`HDDRAG_ALLOW_HASH=1`); в проде — эмбеддер nomic на `:1235`.
+
+Инструменты: `list_docs`, `read_doc`, `rag_search` (FTS5 BM25 + ANN, слияние RRF),
+`grep_docs`, `stats`, `repo_map` (read-only карта корпуса), `note_read`, `note_append`.
+
+```bash
+pip install -e .                       # установка пакета hddrag-mcp
+python -m hddrag_mcp.ingest --allow-hash --root /mnt/llm   # индексация
+python -m hddrag_mcp                  # MCP-сервер (JSON-RPC по stdin)
+HDDRAG_ALLOW_HASH=1 python -m hddrag_mcp   # без внешнего эмбеддера
+```
 
 ## Разделы
 
