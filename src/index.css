@@ -1,0 +1,162 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b0e14;
+  --color-surface1: #121721;
+  --color-surface2: #181f2c;
+  --color-line: #232c3d;
+  --color-fore: #e6edf3;
+  --color-dim: #8b949e;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  margin: 0;
+  color: var(--color-fore);
+  background-color: var(--color-ink);
+  background-image:
+    linear-gradient(rgba(35, 44, 61, 0.32) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(35, 44, 61, 0.32) 1px, transparent 1px);
+  background-size: 24px 24px;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Защита от горизонтального скролла на мобильных:
+   implicit grid tracks не должны распираться контентом (pre, таблицы) */
+.grid {
+  grid-auto-columns: minmax(0, 1fr);
+}
+.grid > * {
+  min-width: 0;
+}
+
+/* Таблицы данных */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.data-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--color-line);
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid rgba(35, 44, 61, 0.6);
+  vertical-align: top;
+  color: var(--color-fore);
+}
+.data-table tbody tr:hover {
+  background: rgba(24, 31, 44, 0.6);
+}
+
+/* Фокус с клавиатуры */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Скроллбары */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2c3648 transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #2c3648;
+  border-radius: 4px;
+}
+
+/* Печать: скрыть навигацию и кнопки */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html {
+    scroll-padding-top: 0;
+  }
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: #fff !important;
+    background-image: none !important;
+    color: #111 !important;
+  }
+  body,
+  [class*="bg-ink"],
+  [class*="bg-surface"] {
+    background: #fff !important;
+  }
+  .text-fore,
+  [class*="text-fore/"] {
+    color: #111 !important;
+  }
+  .text-dim,
+  [class*="text-dim/"] {
+    color: #444 !important;
+  }
+  [class*="border-line"] {
+    border-color: #bbb !important;
+  }
+  .data-table th,
+  .data-table td {
+    color: #111 !important;
+  }
+  .data-table th {
+    border-bottom-color: #bbb !important;
+  }
+  .data-table td {
+    border-bottom-color: #ddd !important;
+  }
+  .data-table tbody tr:hover {
+    background: transparent !important;
+  }
+  [class*="bg-sky-"],
+  [class*="bg-cyan-"],
+  [class*="bg-emerald-"],
+  [class*="bg-amber-"],
+  [class*="bg-rose-"],
+  [class*="bg-slate-"] {
+    background: #f2f2f2 !important;
+  }
+  [class*="text-sky-"],
+  [class*="text-cyan-"],
+  [class*="text-emerald-"],
+  [class*="text-amber-"],
+  [class*="text-rose-"] {
+    color: #111 !important;
+  }
+  a {
+    color: #111 !important;
+    text-decoration: underline;
+  }
+  .print-plain {
+    background: #fff !important;
+    border-color: #ccc !important;
+    color: #111 !important;
+  }
+}

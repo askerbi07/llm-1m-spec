@@ -1,0 +1,2 @@
+[console_scripts]
+hddrag-mcp = hddrag_mcp.server:main
